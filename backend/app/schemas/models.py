@@ -1,3 +1,4 @@
+from datetime import date
 from decimal import Decimal
 from enum import StrEnum
 from typing import Annotated, Literal
@@ -100,15 +101,44 @@ class ExtractionResult(Model):
     ambiguities: list[Text] = Field(default_factory=list)
 
 
+class BillingLine(ExtractedItem):
+    model_config = ConfigDict(from_attributes=True)
+    product_id: Text | None = None
+    hsn: Text | None = None
+    gst_rate: TaxRate | None = None
+    price_source: Literal["explicit", "catalogue"] | None = None
+    taxable: Money | None = None
+    cgst: Money | None = None
+    sgst: Money | None = None
+    igst: Money | None = None
+    total: Money | None = None
+
+
+class Totals(Model):
+    subtotal: Money
+    cgst: Money
+    sgst: Money
+    igst: Money
+    total_tax: Money
+    grand_total: Money
+
+
 class InvoiceDraft(Model):
-    """Storage contract for incomplete input; workflow transitions arrive in 1D."""
+    """A revision includes the reviewed catalogue snapshot and calculated totals."""
 
     draft_id: UUID = Field(default_factory=uuid4)
     revision: Annotated[int, Field(strict=True, ge=1)] = 1
     state: DraftState = DraftState.INCOMPLETE
     customer_id: Text | None = None
-    items: list[ExtractedItem] = Field(default_factory=list)
+    items: list[BillingLine] = Field(default_factory=list)
     supply_type: SupplyType | None = None
+    totals: Totals | None = None
+    invoice_id: UUID | None = None
+    invoice_number: str | None = None
+    invoice_date: date | None = None
+    business_snapshot: BusinessProfile | None = None
+    customer_snapshot: Customer | None = None
+    demonstration: Literal[True] = True
     missing_fields: list[Text] = Field(default_factory=list)
     ambiguities: list[Text] = Field(default_factory=list)
 

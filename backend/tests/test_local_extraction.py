@@ -42,5 +42,8 @@ def test_roman_rate_word(catalogue):
     text = "Patel ne pachas meter silk dodhso na bhav ma aapo bill"
     result = extract(Message(text=text), None, catalogue)
     line = result["extracted"]["items"][0]
-    assert (line["quantity"], line["unit_price"]) == ("50", "150")
+    assert line["quantity"] == "50"
+    assert line["unit_price"] is None
+    assert result["number_checks"][1]["interpreted"] == "150"
+    assert result["confirmation_required"] == ["items.0.unit_price"]
 

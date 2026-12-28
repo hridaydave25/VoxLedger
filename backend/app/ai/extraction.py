@@ -1,4 +1,5 @@
 import unicodedata
+from decimal import Decimal
 
 from pydantic import ValidationError
 
@@ -74,7 +75,7 @@ def resolve(extracted, catalogue, blocked=()):
         else:
             questions.append(f"Specify a catalogue product for item {index + 1}.")
         for field in ("quantity", "unit", "unit_price"):
-            if resolved[field] is None:
+            if resolved[field] is None and f"items.{index}.{field}" not in blocked:
                 questions.append(f"Provide {field} for item {index + 1}.")
         items.append(dict(**resolved, product_id=product.product_id if product else None,
                           candidates=[p.product_id for p in products],
@@ -91,10 +92,38 @@ def resolve(extracted, catalogue, blocked=()):
                 demonstration=True, executed=False)
 
 
+def checked_invoice(message, result, catalogue):
+    blocked, evidence = verify(message, result, catalogue, normalize, matches)
+    readings = {entry["field"]: entry for entry in evidence}
+    for index, item in enumerate(result.items):
+        products = matches(item.product_name, catalogue.list_products())
+        if len(products) != 1 or item.unit_price is None:
+            continue
+        product = products[0]
+        rate = product.default_price
+        if rate is None or rate <= 0 or normalize(item.unit or product.unit) != normalize(product.unit):
+            continue
+        if abs(item.unit_price - rate) < rate * Decimal("0.25"):
+            continue
+        path = f"items.{index}.unit_price"
+        blocked.add(path)
+        readings[path].update(status="confirm_rate", catalogue_rate=str(rate),
+                              choices=[str(item.unit_price), str(rate), "other"])
+        result.ambiguities.append(
+            f"Item {index + 1} {product.name}: you wrote {readings[path]['original']} "
+            f"(₹{item.unit_price} per {product.unit}). Catalogue rate is ₹{rate}. "
+            "Which rate should I use? Enter the amount in digits. "
+            "For a correction, choose invoice_only or spelling."
+        )
+        item.unit_price = None
+    return dict(**resolve(result, catalogue, blocked), number_checks=evidence,
+                confirmation_required=sorted(blocked))
+
+
 def extract(message, provider, catalogue, *, rules=True, selected_intent=None):
     local = local_extract(message, catalogue) if rules else None
     if local is not None:
-        return dict(**resolve(local, catalogue), source="local")
+        return dict(**checked_invoice(message, local, catalogue), source="local")
     if provider is None:
         raise RuntimeError("Configure an LLM for this message.")
     schema = Combined.model_json_schema()
@@ -129,7 +158,5 @@ def extract(message, provider, catalogue, *, rules=True, selected_intent=None):
         return dict(status="clarify", intents=actions, executed=False, source=source,
                     clarification_questions=["Please specify the invoice request."])
     result.intent = Intent.CREATE_INVOICE
-    blocked = verify(message, result, catalogue, normalize, matches)
-    return dict(**resolve(result, catalogue, blocked), source=source, intents=actions,
-                confirmation_required=sorted(blocked))
+    return dict(**checked_invoice(message, result, catalogue), source=source, intents=actions)
 

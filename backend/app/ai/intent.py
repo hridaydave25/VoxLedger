@@ -42,6 +42,9 @@ DRAFT_ACTIONS = {Intent.CONFIRM_DRAFT, Intent.CANCEL_DRAFT, Intent.EDIT_DRAFT}
 def local_intent(message: Message) -> Intent | None:
     raw = unicodedata.normalize("NFC", message.text).casefold()
     value = " ".join(raw.split()).rstrip("!.।").strip()
+    from app.ai.local_extraction import purchase_lines
+    if purchase_lines(value):
+        return Intent.CREATE_INVOICE
     if value in PHRASES:
         return PHRASES[value]
     if re.fullmatch(r"(?:hi|hello|નમસ્તે|नमस्ते) (?:ભાઈ|भाई|bhai)", value):

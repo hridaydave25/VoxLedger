@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from pydantic import SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -19,6 +19,7 @@ class Settings(BaseSettings):
     app_name: str = "VoxLedger"
     catalogue_path: Path = PROJECT_ROOT / "backend/app/data/mock_catalogue.json"
     llm_provider: str | None = None
+    llm_interval_seconds: float = Field(default=3.5, ge=0, le=22)
     llm_model: str | None = None
     llm_api_key: SecretStr | None = None
     gemini_api_key: SecretStr | None = None

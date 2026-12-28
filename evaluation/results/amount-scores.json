@@ -1,0 +1,11 @@
+{
+  "messages": 30,
+  "fields": 68,
+  "wrong_prices": 1,
+  "wrong_quantities": 3,
+  "questions": 13,
+  "unnecessary": 4,
+  "missed_checks": 0,
+  "local": 22,
+  "incomplete": []
+}

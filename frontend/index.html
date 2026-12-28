@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VoxLedger · Billing desk</title>
+  <link rel="stylesheet" href="/assets/styles.css">
+  <script type="module" src="/assets/shopkeeper.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="top-inner">
+      <a class="brand" href="/" aria-label="VoxLedger home"><span class="brand-mark" aria-hidden="true">V</span>VoxLedger</a>
+      <nav aria-label="Workspace">
+        <button class="nav-button" data-page="billing" aria-current="page">Billing desk</button>
+        <button class="nav-button" data-page="customers">Customers</button>
+        <button class="nav-button" data-page="products">Catalogue</button>
+      </nav>
+    </div>
+  </header>
+  <main>
+    <section id="billing" aria-labelledby="billing-heading">
+      <div class="heading">
+        <div><h1 id="billing-heading">Billing desk</h1><p>Turn a billing note into a reviewed invoice.</p></div>
+        <button class="secondary" id="new-bill" type="button" hidden>New bill</button>
+      </div>
+      <div class="billing-grid">
+        <div class="stack">
+          <section class="panel" id="note-panel" aria-labelledby="note-heading">
+            <div class="section-head">
+              <h2 id="note-heading">Billing note</h2>
+              <label class="language"><span class="sr-only">Message language</span><select id="language">
+                <option value="en">English</option><option value="hi">हिन्दी</option>
+                <option value="gu">ગુજરાતી</option><option value="hinglish">Hinglish</option>
+              </select></label>
+            </div>
+            <form id="note-form">
+              <label for="message">Describe the sale</label>
+              <textarea id="message" maxlength="2000" rows="3" required></textarea>
+              <div class="actions">
+                <button class="primary" type="submit">Extract bill</button>
+                <button class="secondary" id="classify" type="button">Check intent</button>
+                <button class="text-button" id="example" type="button">Use example</button>
+              </div>
+            </form>
+            <p id="intent-result" class="notice" hidden></p>
+            <button class="secondary" id="select-invoice" type="button" hidden>Extract invoice only</button>
+          </section>
+
+          <section class="panel" aria-labelledby="review-heading">
+            <div class="section-head"><h2 id="review-heading">Review bill</h2><button class="text-button" type="button" id="reload" hidden>Reload saved draft</button></div>
+            <div id="clarification" class="notice warning" hidden>
+              <h3>Needs your review</h3>
+              <ul id="questions"></ul>
+              <label class="check"><input id="clarified" type="checkbox"> I’ve resolved these questions in the bill below.</label>
+            </div>
+            <form id="draft-form">
+              <fieldset id="editor">
+                <div class="field-grid">
+                  <label>Customer <select id="customer"></select></label>
+                  <label>Supply type <select id="supply">
+                    <option value="">Choose supply type</option><option value="INTRA_STATE">Within the state</option><option value="INTER_STATE">Between states</option>
+                  </select></label>
+                </div>
+                <div id="items"></div>
+                <button class="secondary" id="add-item" type="button">+ Add line item</button>
+                <div class="actions editor-actions">
+                  <button class="primary" id="save-draft" type="submit">Save draft</button>
+                  <button class="text-button danger" id="cancel-draft" type="button" hidden>Cancel draft</button>
+                </div>
+              </fieldset>
+            </form>
+          </section>
+        </div>
+
+        <aside class="stack side" aria-label="Invoice summary and delivery">
+          <section class="panel summary" aria-labelledby="summary-heading">
+            <div class="section-head"><h2 id="summary-heading">Bill summary</h2><span id="draft-status" class="pill">New bill</span></div>
+            <p id="summary-note" class="muted">Save a draft to calculate GST and totals.</p>
+            <dl id="totals" hidden></dl>
+            <button id="confirm-draft" class="primary wide" type="button" disabled>Confirm bill</button>
+          </section>
+          <section class="panel" id="delivery" aria-labelledby="delivery-heading" hidden>
+            <h2 id="delivery-heading">Share confirmed invoice</h2>
+            <p class="muted">Download the PDF, then attach it in WhatsApp before sending.</p>
+            <button id="download-pdf" class="secondary" type="button">Download PDF</button>
+            <p id="pdf-error" class="notice warning" role="alert" hidden></p>
+            <form id="share" class="stack form-stack">
+              <label>Customer WhatsApp number
+                <input id="phone" type="tel" required pattern="[+][1-9][0-9]{6,14}" placeholder="+91…" autocomplete="off">
+              </label>
+              <label>Message language<select id="share-language"></select></label>
+              <p id="preview" class="notice"></p>
+              <label class="check"><input type="checkbox" required> I checked the recipient and have permission to send this invoice.</label>
+              <button class="primary" type="submit">Open WhatsApp draft</button>
+            </form>
+          </section>
+        </aside>
+      </div>
+    </section>
+
+    <section id="customers" aria-labelledby="customer-heading" hidden>
+      <div class="heading"><div><h1 id="customer-heading">Customers</h1><p>Manage billing names and aliases.</p></div></div>
+      <div class="catalogue-grid">
+        <section class="panel"><h2>Add customer</h2>
+          <form id="customer-form" class="stack form-stack">
+            <label>Name <input name="name" maxlength="120" required></label>
+            <label>Aliases <input name="aliases" placeholder="Separate names with commas"></label>
+            <button class="primary">Add customer</button>
+          </form>
+        </section>
+        <section class="panel"><h2>Customer list</h2><ul class="records" id="customer-list"></ul></section>
+      </div>
+    </section>
+
+    <section id="products" aria-labelledby="product-heading" hidden>
+      <div class="heading"><div><h1 id="product-heading">Catalogue</h1><p>Manage products, unit rates and GST.</p></div></div>
+      <div class="catalogue-grid">
+        <section class="panel"><h2>Add product</h2>
+          <form id="product-form" class="stack form-stack">
+            <label>Product name <input name="name" maxlength="120" required></label>
+            <label>Unit <input name="unit" placeholder="meter, piece, kg" maxlength="30" required></label>
+            <div class="field-grid">
+              <label>Rate (₹) <input name="default_price" type="number" min="0" step="0.01" required></label>
+              <label>GST (%) <input name="gst_rate" type="number" min="0" max="100" step="0.01" required></label>
+            </div>
+            <label>Aliases <input name="aliases" placeholder="Separate names with commas"></label>
+            <button class="primary">Add product</button>
+          </form>
+        </section>
+        <section class="panel"><h2>Product list</h2><ul class="records" id="product-list"></ul></section>
+      </div>
+    </section>
+    <p id="status" class="toast" role="status" hidden></p>
+  </main>
+</body>
+</html>

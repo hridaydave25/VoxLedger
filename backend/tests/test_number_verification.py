@@ -47,16 +47,16 @@ def test_omitted_rate_and_unclear_rate_are_different(catalogue):
 
 
 def test_price_cannot_verify_quantity(catalogue):
-    msg = Message(text="Invoice Patel for nine meters of cotton at 200")
-    result = extract(msg, Simulated(200, 200), catalogue)
+    msg = Message(text="Invoice Patel for nine meters of cotton at 155")
+    result = extract(msg, Simulated(155, 155), catalogue)
     assert result["resolved_items"][0]["quantity"] is None
     assert result["confirmation_required"] == ["items.0.quantity"]
 
 
 def test_malformed_quantity_gets_a_question(catalogue):
-    msg = Message(text="Invoice Patel for sevvennn meters of cotton at 210")
-    result = extract(msg, Simulated("sevvennn", 210), catalogue)
+    msg = Message(text="Invoice Patel for sevvennn meters of cotton at 160")
+    result = extract(msg, Simulated("sevvennn", 160), catalogue)
     assert result["confirmation_required"] == ["items.0.quantity"]
-    assert result["resolved_items"][0]["unit_price"] == "210"
+    assert result["resolved_items"][0]["unit_price"] == "160"
     assert any("quantity" in question for question in result["clarification_questions"])
 

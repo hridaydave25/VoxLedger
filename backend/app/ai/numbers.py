@@ -9,7 +9,8 @@ WORDS = {
     "six chhe chhah છ छह": 6, "seven sat saat સાત सात": 7,
     "eight ath aath આઠ आठ": 8, "nine nav nau નવ नौ": 9,
     "ten das દસ दस": 10, "eleven agiyar gyarah અગિયાર ग्यारह": 11,
-    "twelve bar baarah બાર बारह": 12, "twenty bees vis વીસ बीस": 20,
+    "twelve bar baarah બાર बारह": 12, "પંદર": 15,
+    "twenty bees vis વીસ बीस": 20,
     "thirty tees tris ત્રીસ तीस": 30, "forty chalis ચાળીસ चालीस": 40,
     "fifty pachas pachaas પચાસ पचास": 50, "sixty સાઠ साठ": 60,
     "seventy સિત્તેર सत्तर": 70, "eighty એંસી अस्सी": 80, "ninety નેવું नब्बे": 90,
@@ -40,6 +41,13 @@ def number(text):
     direct = small(value)
     if direct is not None:
         return direct
+    # A standalone half modifier applies to the following whole number.
+    # Keep hundred expressions on their own path below.
+    modifier, _, rest = value.partition(" ")
+    if modifier in HALF:
+        whole = VALUES.get(rest)
+        if whole is not None and 3 <= whole <= 99 and whole == int(whole):
+            return whole + Decimal("0.5")
     match = re.fullmatch(rf"(.+?){HUNDRED}(?: (?:and )?(.+))?", value)
     if not match:
         return None

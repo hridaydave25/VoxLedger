@@ -1,5 +1,8 @@
 import json
 import logging
+import re
+import threading
+import time
 from time import perf_counter
 
 import httpx
@@ -21,13 +24,39 @@ SCHEMA = {"type": "object", "properties": {"intent": {"type": "string", "enum": 
           "required": ["intent"], "additionalProperties": False}
 
 
+
+_schedule_lock = threading.Lock()
+_next_request = {}
+
+
+def pace(provider, model, interval):
+    if interval <= 0:
+        return
+    with _schedule_lock:
+        now = time.monotonic()
+        slot = max(now, _next_request.get((provider, model), now))
+        if slot - now > 22:
+            raise RuntimeError("Provider queue full")
+        _next_request[provider, model] = slot + interval
+    if slot > now:
+        time.sleep(slot - now)
+
+
 class Remote:
     def __init__(self, name, key, settings):
         self.name = name
         self.key = key
         self.settings = settings
         self.model = settings.llm_model if settings.llm_provider == name and settings.llm_model else MODELS[name]
-        self.last = {}
+        self._request = threading.local()
+
+    @property
+    def last(self):
+        return getattr(self._request, "stats", {})
+
+    @last.setter
+    def last(self, stats):
+        self._request.stats = stats
 
     def predict(self, message: Message) -> Intent:
         parsed = self.generate(message, PROMPT, SCHEMA)
@@ -68,6 +97,7 @@ If no action is clear return [UNKNOWN]. Return only the intents array.
         self.last = dict(model=self.model, success=False, input_tokens=None, output_tokens=None,
                          total_tokens=None, cost=None)
         try:
+            pace(self.name, self.model, self.settings.llm_interval_seconds)
             secret = self.key.get_secret_value()
             content = message.model_dump_json()
             if self.name == "gemini":
@@ -87,6 +117,14 @@ If no action is clear return [UNKNOWN]. Return only the intents array.
                         "response_format": {"type": "json_schema", "json_schema": {
                             "name": "classification", "strict": True, "schema": schema}}}, timeout=25)
             self.last["status"] = response.status_code
+            if response.is_error:
+                try:
+                    error = response.json()["error"]
+                    code = error.get("status") or error.get("code")
+                    if isinstance(code, str) and re.fullmatch("[A-Z_]{2,50}", code):
+                        self.last["provider_code"] = code
+                except (ValueError, KeyError, TypeError, AttributeError):
+                    pass
             response.raise_for_status()
             data = response.json()
             usage = data.get("usage") or data.get("usageMetadata") or {}
@@ -107,7 +145,9 @@ If no action is clear return [UNKNOWN]. Return only the intents array.
             parsed = json.loads(raw)
             self.last["success"] = True
             return parsed
-        except (httpx.HTTPError, ValueError, TypeError, KeyError, IndexError, AttributeError):
+        except (httpx.HTTPError, ValueError, TypeError, KeyError, IndexError, AttributeError) as exc:
+            self.last["error_type"] = type(exc).__name__
+            logging.getLogger("uvicorn.error").warning("Provider failure %s", self.last)
             raise RuntimeError("Classification unavailable") from None
         finally:
             self.last["latency_ms"] = round((perf_counter() - start) * 1000, 2)
